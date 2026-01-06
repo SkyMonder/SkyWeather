@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SkyWeather • Real-Time AI MicroCast</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"> 
+
+    <style>
+        /* ===================== 1. ROOT & Глобальные Стили ===================== */
+        :root {
+            --primary: #4aa3ff; /* Синий */
+            --secondary: #1f2d3d; /* Темно-синий текст */
+            --accent: #f1c40f; /* Желтый */
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --glass: blur(16px);
+            --radius: 20px;
+            --shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+            --bg-color-1: #87ceeb;
+            --bg-color-2: #f1c40f;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--bg-color-1), var(--bg-color-2));
+            background-size: 400% 400%;
+            animation: skyMove 45s ease-in-out infinite;
+            color: var(--secondary);
+            overflow-x: hidden;
+            transition: background 1.5s ease-in-out;
+        }
+
+        @keyframes skyMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* ===================== 2. HEADER и Поиск ===================== */
+        header {
+            text-align: center;
+            padding: 30px 20px 20px;
+            background: rgba(0, 0, 0, 0.4);
+            color: #fff;
+            z-index: 5;
+            position: relative;
+            backdrop-filter: var(--glass);
+        }
+
+        header h1 { margin-bottom: 5px; font-size: 2.5rem; }
+        header p { opacity: 0.8; }
+
+        .search-box {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .search-box input {
+            padding: 12px 20px;
+            border-radius: 10px;
+            border: 2px solid var(--primary);
+            width: 300px;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .search-box button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .search-box button:hover { background: #2980b9; }
+
+        /* ===================== 3. ЛЕЙАУТ и КАРТОЧКИ ===================== */
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            width: 90%;
+            max-width: 1400px;
+            margin: 30px auto;
+            z-index: 2;
+            padding: 10px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: var(--glass);
+            border-radius: var(--radius);
+            padding: 35px;
+            box-shadow: var(--shadow);
+            transition: transform 0.4s ease, box-shadow 0.4s ease;
+            flex: 1 1 400px; /* Увеличиваем минимальную ширину для лучшего вида */
+        }
+        
+        .card.weather { flex: 2 1 550px; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 25px 50px var(--shadow); }
+
+        /* ===================== 4. WEATHER & ICON ===================== */
+        .temp-info {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .temp {
+            font-size: 5.5rem;
+            font-weight: 800;
+            color: var(--primary);
+            line-height: 1;
+        }
+        
+        .icon {
+            font-size: 5.5rem;
+            width: 100px; /* Фиксируем ширину иконки */
+            text-align: center;
+            transition: transform 0.5s;
+        }
+        
+        .location { font-size: 1.6rem; font-weight: 600; margin-bottom: 5px; }
+        .desc { font-weight: 600; font-size: 1.2rem; color: #555; }
+
+        /* Динамический ветер */
+        .wind-detail { display: flex; align-items: center; }
+        .wind-detail i { margin-right: 10px; transition: transform 0.5s; } /* Иконка Font Awesome для стрелки */
+
+        /* ===================== 5. GRID & AI ===================== */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 20px;
+            border-top: 1px solid #ddd;
+            padding-top: 25px;
+            margin-top: 20px;
+        }
+
+        .grid div {
+            font-size: 1.2rem;
+        }
+        
+        .grid div strong {
+            display: block;
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            margin-bottom: 4px;
+        }
+
+        /* AI Стиль */
+        .ai-panel {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 12px;
+            background: #fff6d5;
+            border-left: 6px solid var(--accent);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .ai-clothing {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            background: #e6f7ff;
+            border-left: 5px solid var(--primary);
+            font-weight: 600;
+        }
+        
+        .ai-clothing strong { color: var(--primary); }
+
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            z-index: 10;
+            border-radius: var(--radius);
+        }
+        
+        /* ===================== 6. EFFECTS ===================== */
+        .effects {
+            position: fixed; inset: 0; pointer-events: none; z-index: 1;
+        }
+        
+        .drop, .flake {
+            position: absolute; animation: fall linear infinite;
+        }
+        
+        .drop { width: 2px; height: 12px; background: rgba(74, 163, 255, 0.7); }
+        .flake { width: 5px; height: 5px; background: rgba(255, 255, 255, 0.9); border-radius: 50%; box-shadow: 0 0 3px white; }
+        
+        @keyframes fall {
+            from { transform: translateY(-10vh); }
+            to { transform: translateY(110vh); }
+        }
+        
+        /* Медиа-запросы */
+        @media(max-width: 768px) {
+            .container { flex-direction: column; }
+            .temp { font-size: 4rem; }
+            .icon { font-size: 4rem; }
+            .grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="effects" id="effects"></div>
+
+    <header>
+        <h1>SkyWeather • Real-Time AI MicroCast</h1>
+        <p>Получайте точный прогноз, адаптированный под ваш город и микроклимат.</p>
+        <div class="search-box">
+            <input type="text" id="cityInput" placeholder="Введите название города (например, Saint Petersburg)" value="Moscow">
+            <button onclick="App.fetchWeather()">Поиск</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="card weather" style="position: relative;">
+            <div class="loading-overlay" id="loadingOverlay">Загрузка данных...</div>
+            
+            <div class="location" id="location">Город не выбран</div>
+            
+            <div class="temp-info">
+                <div class="temp-main">
+                    <div class="temp"><span id="temp">--</span>°C</div>
+                    <div class="desc" id="desc">Ожидание данных...</div>
+                </div>
+                <div class="icon" id="icon">❓</div>
+            </div>
+
+            <div class="grid">
+                <div><strong>Ощущается</strong><span id="feel">--</span>°C</div>
+                <div class="wind-detail">
+                    <strong>Ветер</strong>
+                    <span id="windDirIcon" style="transform: rotate(0deg);"><i class="fas fa-arrow-up"></i></span> 
+                    <span id="wind">--</span> м/с
+                </div>
+                <div><strong>Влажность</strong><span id="hum">--</span>%</div>
+                <div><strong>Давление</strong><span id="pressure">--</span> гПа</div>
+                <div><strong>Восход/Закат</strong><span id="sunTimes">--</span></div>
+                <div><strong>Облачность</strong><span id="clouds">--</span>%</div>
+            </div>
+
+            <div class="ai-panel">
+                <h4>🧠 AI-АНАЛИТИКА (MicroCast)</h4>
+                <div class="ai-recommendation" id="aiAnalysis">
+                    AI ожидает загрузки реальных данных для начала анализа.
+                </div>
+                <div class="ai-clothing" id="aiClothing">
+                    <strong>AI СОВЕТ: ЧТО НАДЕТЬ</strong>
+                    <span id="clothingRecommendation">Загрузка...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card map">
+            <h3>📍 Уточнение Локации (AI Коррекция)</h3>
+            <p>Выбрав тип местности, вы обучаете AI делать прогноз точнее для вашей точки, чем для всего города.</p>
+            
+            <div class="controls">
+                <strong>Ваш Микроклимат:</strong>
+                <select id="microclimateSelector" onchange="App.micro(this.value)">
+                    <option value="city" selected>Город (Базовый)</option>
+                    <option value="height">Высота (15+ этаж)</option>
+                    <option value="lake">Водоём (Повыш. влажность)</option>
+                    <option value="field">Открытое поле (Ветрохолод)</option>
+                </select>
+            </div>
+            
+            <div class="controls" style="margin-top: 20px;">
+                <strong>Демонстрация Погодных Эффектов:</strong>
+                <button onclick="App.effects('rain')">🌧️ Дождь</button>
+                <button onclick="App.effects('snow')">❄️ Снег</button>
+                <button onclick="App.effects('sun')">❌ Убрать</button>
+            </div>
+            
+            <div class="map-box" style="margin-top: 20px; height: 300px; display: block; text-align: center; padding-top: 50px; background: #e0f2f1;">
+                <p>Здесь должна быть интерактивная карта для установки точной GPS-точки.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === ⚠️ ВАЖНО: ВСТАВЬТЕ СВОЙ API КЛЮЧ СЮДА ===
+        const API_KEY = '0c08ab2e43f0a6304ff0cc166f0b61b4'; 
+        const BASE_URL = 'https://api.openweathermap.org/data/2.5/weather';
+        
+        // Элементы DOM
+        const D = {
+            temp: document.getElementById('temp'),
+            feel: document.getElementById('feel'),
+            wind: document.getElementById('wind'),
+            hum: document.getElementById('hum'),
+            pressure: document.getElementById('pressure'),
+            sunTimes: document.getElementById('sunTimes'),
+            clouds: document.getElementById('clouds'),
+            desc: document.getElementById('desc'),
+            icon: document.getElementById('icon'),
+            location: document.getElementById('location'),
+            windDirIcon: document.getElementById('windDirIcon'),
+            aiAnalysis: document.getElementById('aiAnalysis'),
+            clothingRecommendation: document.getElementById('clothingRecommendation'),
+            loading: document.getElementById('loadingOverlay'),
+            cityInput: document.getElementById('cityInput'),
+            effects: document.getElementById('effects'),
+            microSelector: document.getElementById('microclimateSelector')
+        };
+        
+        // ==========================================================
+        // ГЛАВНЫЙ ОБЪЕКТ ПРИЛОЖЕНИЯ
+        // ==========================================================
+        const App = {
+            currentWeather: null, 
+            microType: D.microSelector.value,
+
+            // Загружает данные из OpenWeatherMap
+            async fetchWeather() {
+                const city = D.cityInput.value.trim();
+                if (!city) return alert('Введите название города!');
+                if (API_KEY === 'YOUR_OPENWEATHER_API_KEY') {
+                    return alert('Ошибка: Вставьте ваш API ключ в код!');
+                }
+
+                D.loading.style.display = 'flex';
+                
+                try {
+                    const url = `${BASE_URL}?q=${city}&appid=${API_KEY}&units=metric&lang=ru`;
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (data.cod !== 200) {
+                        D.desc.textContent = 'Город не найден.';
+                        return;
+                    }
+                    
+                    this.currentWeather = data;
+                    this.render();
+
+                } catch (error) {
+                    console.error('Ошибка получения данных:', error);
+                    D.desc.textContent = 'Ошибка сети или API.';
+                } finally {
+                    D.loading.style.display = 'none';
+                }
+            },
+            
+            // Обновляет состояние микроклимата
+            micro(type) {
+                this.microType = type;
+                if (this.currentWeather) {
+                    this.render();
+                }
+            },
+            
+            // Основная функция отрисовки и коррекции
+            render() {
+                if (!this.currentWeather) return;
+
+                let data = this.currentWeather;
+                
+                // === Базовые данные ===
+                let T = data.main.temp;
+                let W = data.wind.speed;
+                let H = data.main.humidity;
+                let T_feel = data.main.feels_like;
+                
+                // === 1. AI Микроклимат Коррекция ===
+                let T_offset = 0;
+                let W_offset = 0;
+                let H_offset = 0;
+                let locSuffix = '';
+
+                if (this.microType === 'height') { 
+                    T_offset = -0.5; // Температура чуть ниже с высотой
+                    W_offset = 4.0;  // Ветер намного сильнее
+                    locSuffix = ' (Высота 15+)';
+                } else if (this.microType === 'lake') {
+                    T_offset = 1;    // Температура чуть выше зимой, ниже летом
+                    H_offset = 15;   // Влажность выше
+                    locSuffix = ' (Водоём)';
+                } else if (this.microType === 'field') {
+                    T_offset = -2;   // Холоднее из-за радиационного остывания
+                    W_offset = 2.5;
+                    locSuffix = ' (Открытое поле)';
+                }
+                
+                // Применяем коррекции
+                T += T_offset;
+                W += W_offset;
+                H = Math.min(100, H + H_offset);
+                
+                // Пересчитываем Feels Like на основе скорректированных данных (Более точный AI)
+                T_feel = this.calculateFeel(T, W, H);
+                
+                // === 2. Обновление HTML ===
+                D.location.textContent = `${data.name}, ${data.sys.country}` + locSuffix;
+                D.temp.textContent = T.toFixed(1);
+                D.feel.textContent = T_feel.toFixed(0);
+                D.wind.textContent = W.toFixed(1);
+                D.hum.textContent = H.toFixed(0);
+                D.pressure.textContent = data.main.pressure; // гПа
+                D.clouds.textContent = data.clouds.all;
+                D.desc.textContent = data.weather[0].description.charAt(0).toUpperCase() + data.weather[0].description.slice(1);
+                
+                // Восход/Закат
+                const sunrise = new Date(data.sys.sunrise * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const sunset = new Date(data.sys.sunset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                D.sunTimes.textContent = `${sunrise} / ${sunset}`;
+                
+                // Обновление иконки и эффектов
+                this.updateIconAndEffects(data.weather[0].icon, data.weather[0].id, W);
+                
+                // === 3. AI-Анализ и Рекомендации ===
+                this.generateAIAnalysis(T, W, H, data.weather[0].id);
+                this.generateClothing(T, T_feel, W);
+            },
+            
+            // Более сложный расчет "Ощущается как"
+            calculateFeel(t, w, h) {
+                // Если холодно, используем Wind Chill
+                if (t <= 10) {
+                    // Простая формула Wind Chill (в метрической системе)
+                    return 13.12 + 0.6215 * t - 11.37 * Math.pow(w, 0.16) + 0.3965 * t * Math.pow(w, 0.16);
+                }
+                // Если жарко (выше 25), используем Heat Index (влажность)
+                else if (t >= 25 && h > 40) {
+                    // Примитивный Heat Index (T увеличивается с влажностью)
+                    return t + ((h - 40) * 0.15); 
+                }
+                return t; // В умеренных условиях T_feel ≈ T
+            },
+            
+            // Генерация сложных AI-советов
+            generateAIAnalysis(t, w, h, weatherId) {
+                let analysis = '';
+                
+                if (t < 0) {
+                    analysis += `⚠️ Температура ниже нуля. Вероятность гололеда и замерзания осадков.`;
+                } else if (t > 30) {
+                    analysis += `🔥 Высокая тепловая нагрузка. Пик жары ожидается в середине дня.`;
+                }
+
+                if (w > 10) {
+                    analysis += ` Сильный ветер (${w.toFixed(1)} м/с). Опасность падения веток. `;
+                } else if (w < 2 && t > 25) {
+                    analysis += ` Слабый ветер усиливает эффект "Теплового острова". Душно. `;
+                }
+                
+                if (h > 85) {
+                    analysis += ` Туман или сильная изморозь вероятны ночью. Высокая влажность. `;
+                }
+
+                if (analysis === '') {
+                    analysis = `Прогноз стабильный. Идеальные условия для активного отдыха.`;
+                }
+                
+                D.aiAnalysis.innerHTML = analysis;
+            },
+            
+            // Генерация рекомендаций по одежде
+            generateClothing(t, feel, w) {
+                if (feel < -10) {
+                    D.clothingRecommendation.textContent = `Крайний холод. Многослойность, термобелье, пуховик, маска/шарф для защиты лица.`;
+                } else if (feel < 5) {
+                    D.clothingRecommendation.textContent = `Холодно. Теплая зимняя куртка, шапка, перчатки, непромокаемая обувь.`;
+                } else if (feel < 15) {
+                    D.clothingRecommendation.textContent = `Прохладно. Куртка-ветровка или осеннее пальто. Свитер или толстовка.`;
+                } else if (feel < 25) {
+                    D.clothingRecommendation.textContent = `Комфортно. Футболка или рубашка, легкая куртка по желанию.`;
+                } else {
+                    D.clothingRecommendation.textContent = `Жарко. Максимально легкая, светлая одежда, головной убор, защита от солнца.`;
+                }
+            },
+
+            // Обновление иконки и эффектов
+            updateIconAndEffects(iconCode, weatherId, windSpeed) {
+                const faIconMap = {
+                    '01d': 'fas fa-sun',       // Ясно (День)
+                    '01n': 'fas fa-moon',      // Ясно (Ночь)
+                    '02d': 'fas fa-cloud-sun', // Небольшая облачность
+                    '03d': 'fas fa-cloud',     // Облачно
+                    '04d': 'fas fa-cloud',     // Пасмурно
+                    '09d': 'fas fa-cloud-showers-heavy', // Ливень
+                    '10d': 'fas fa-cloud-rain',  // Дождь
+                    '11d': 'fas fa-bolt',        // Гроза
+                    '13d': 'fas fa-snowflake',   // Снег
+                    '50d': 'fas fa-smog',        // Туман
+                };
+                
+                D.icon.innerHTML = `<i class="${faIconMap[iconCode] || 'fas fa-question-circle'}"></i>`;
+                
+                // Динамическая анимация стрелки
+                const windDeg = this.currentWeather.wind.deg || 0;
+                D.windDirIcon.style.transform = `rotate(${windDeg + 180}deg)`; // 0 deg - Север
+                
+                // Запуск/Остановка визуальных эффектов (снег/дождь)
+                D.effects.innerHTML = '';
+                if (weatherId >= 500 && weatherId < 600) { // Дождь
+                    this.generateParticles('drop', 150, windSpeed);
+                } else if (weatherId >= 600 && weatherId < 700) { // Снег
+                    this.generateParticles('flake', 100, windSpeed);
+                }
+                
+                // Обновление фона (день/ночь/дождь)
+                const isNight = iconCode.endsWith('n');
+                const isRainy = weatherId >= 500 && weatherId < 700;
+                
+                document.documentElement.style.setProperty('--bg-color-1', isNight ? '#1c2e4a' : isRainy ? '#5d6d7e' : '#87ceeb');
+                document.documentElement.style.setProperty('--bg-color-2', isNight ? '#2c3e50' : isRainy ? '#4a596b' : '#f1c40f');
+            },
+            
+            // Генерация частиц дождя/снега с учетом скорости ветра
+            generateParticles(type, count, windSpeed) {
+                D.effects.innerHTML = '';
+                const windFactor = windSpeed * 0.5; // Смещение в зависимости от ветра
+                
+                for (let i = 0; i < count; i++) {
+                    const el = document.createElement('div');
+                    el.className = type;
+                    el.style.left = `${Math.random() * 100}vw`;
+                    el.style.top = '-10px';
+                    el.style.opacity = Math.random() * 0.5 + 0.5;
+                    el.style.animationDuration = `${(0.5 + Math.random() * 2)}s`;
+                    el.style.animationDelay = `${(Math.random() * 3)}s`;
+                    // Добавляем смещение по горизонтали для имитации ветра
+                    el.style.transform = `translateX(${windFactor * i / count}px)`;
+                    D.effects.appendChild(el);
+                }
+            }
+        };
+
+        // Инициализация при загрузке
+        document.addEventListener('DOMContentLoaded', () => {
+            App.fetchWeather();
+        });
+    </script>
+</body>
+</html>
